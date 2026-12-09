@@ -1,0 +1,6 @@
+{
+  "name": "TheraGeno",
+  "description": "Clinical genogram editor for therapists featuring automatic layout, step-by-step assessment questionnaire, and complex relationship tagging.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,255 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------- Global Helpers ----------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSessionCode(id) {
+      return id is string && id.size() == 6 && id.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidHash(h) {
+      return h is string && h.size() == 64 && h.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidStatus(s) {
+      return s is string && (s == 'ACTIVE' || s == 'ENDED');
+    }
+
+    function isValidViewMode(m) {
+      return m is string && (m == 'GUIDED_STEP' || m == 'GENOGRAM' || m == 'ECO_MAP');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidLiveSession(data, sessionId) {
+      return data.keys().hasAll(['hostUid', 'viewerUid', 'sessionCode', 'passcodeHash', 'status', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['hostUid', 'viewerUid', 'sessionCode', 'passcodeHash', 'status', 'createdAt', 'updatedAt']) &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.viewerUid is string && data.viewerUid.size() <= 128 &&
+             data.sessionCode == sessionId &&
+             isValidHash(data.passcodeHash) &&
+             isValidStatus(data.status) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidClientView(data, sessionId) {
+      return data.keys().hasAll([
+               'hostUid', 'viewerUid', 'sessionCode', 'passcodeHash', 'status',
+               'activeViewMode', 'paused', 'allowClientSpelling', 'spellingPromptLabel',
+               'unlockRegionActive', 'unlockRegionLeft', 'unlockRegionTop',
+               'unlockRegionRight', 'unlockRegionBottom',
+               'domainTitle', 'stepTitle', 'stepNumber', 'totalSteps',
+               'promptText', 'secondaryPromptText', 'clientLabel',
+               'genogramNodes', 'genogramUnions', 'genogramRelationships',
+               'ecoMapNodes', 'createdAt', 'updatedAt'
+             ]) &&
+             // Strict key allowlist: physically forbids private practitioner notes, impressions, or interviewer cues
+             data.keys().hasOnly([
+               'hostUid', 'viewerUid', 'sessionCode', 'passcodeHash', 'status',
+               'activeViewMode', 'paused', 'allowClientSpelling', 'spellingPromptLabel',
+               'unlockRegionActive', 'unlockRegionLeft', 'unlockRegionTop',
+               'unlockRegionRight', 'unlockRegionBottom',
+               'domainTitle', 'stepTitle', 'stepNumber', 'totalSteps',
+               'promptText', 'secondaryPromptText', 'clientLabel',
+               'genogramNodes', 'genogramUnions', 'genogramRelationships',
+               'ecoMapNodes', 'createdAt', 'updatedAt'
+             ]) &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.viewerUid is string && data.viewerUid.size() <= 128 &&
+             data.sessionCode == sessionId &&
+             isValidHash(data.passcodeHash) &&
+             isValidStatus(data.status) &&
+             isValidViewMode(data.activeViewMode) &&
+             data.paused is bool &&
+             data.allowClientSpelling is bool &&
+             data.spellingPromptLabel is string && data.spellingPromptLabel.size() <= 120 &&
+             data.unlockRegionActive is bool &&
+             (data.unlockRegionLeft is float || data.unlockRegionLeft is int) && data.unlockRegionLeft >= 0.0 && data.unlockRegionLeft <= 1.0 &&
+             (data.unlockRegionTop is float || data.unlockRegionTop is int) && data.unlockRegionTop >= 0.0 && data.unlockRegionTop <= 1.0 &&
+             (data.unlockRegionRight is float || data.unlockRegionRight is int) && data.unlockRegionRight >= 0.0 && data.unlockRegionRight <= 1.0 &&
+             (data.unlockRegionBottom is float || data.unlockRegionBottom is int) && data.unlockRegionBottom >= 0.0 && data.unlockRegionBottom <= 1.0 &&
+             data.unlockRegionLeft <= data.unlockRegionRight &&
+             data.unlockRegionTop <= data.unlockRegionBottom &&
+             data.domainTitle is string && data.domainTitle.size() <= 120 &&
+             data.stepTitle is string && data.stepTitle.size() <= 160 &&
+             data.stepNumber is int && data.stepNumber >= 1 && data.stepNumber <= 50 &&
+             data.totalSteps is int && data.totalSteps >= 1 && data.totalSteps <= 50 &&
+             data.promptText is string && data.promptText.size() <= 800 &&
+             data.secondaryPromptText is string && data.secondaryPromptText.size() <= 800 &&
+             data.clientLabel is string && data.clientLabel.size() <= 120 &&
+             data.genogramNodes is list && data.genogramNodes.size() <= 40 &&
+             (data.genogramNodes.size() == 0 || data.genogramNodes[0] is map) &&
+             data.genogramUnions is list && data.genogramUnions.size() <= 30 &&
+             (data.genogramUnions.size() == 0 || data.genogramUnions[0] is map) &&
+             data.genogramRelationships is list && data.genogramRelationships.size() <= 60 &&
+             (data.genogramRelationships.size() == 0 || data.genogramRelationships[0] is map) &&
+             data.ecoMapNodes is list && data.ecoMapNodes.size() <= 30 &&
+             (data.ecoMapNodes.size() == 0 || data.ecoMapNodes[0] is map) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPointer(data) {
+      return data.keys().hasAll([
+               'hostUid', 'viewerUid', 'x', 'y', 'active', 'viewMode',
+               'clientTimestampMs', 'spellingText', 'spellingTimestampMs', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'hostUid', 'viewerUid', 'x', 'y', 'active', 'viewMode',
+               'clientTimestampMs', 'spellingText', 'spellingTimestampMs', 'updatedAt'
+             ]) &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.viewerUid is string && data.viewerUid.size() <= 128 &&
+             (data.x is float || data.x is int) && data.x >= 0.0 && data.x <= 1.0 &&
+             (data.y is float || data.y is int) && data.y >= 0.0 && data.y <= 1.0 &&
+             data.active is bool &&
+             isValidViewMode(data.viewMode) &&
+             data.clientTimestampMs is int && data.clientTimestampMs >= 0 &&
+             data.spellingText is string && data.spellingText.size() <= 120 &&
+             data.spellingTimestampMs is int && data.spellingTimestampMs >= 0 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // ---------------- Private Host Session Metadata ----------------
+    match /sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidSessionCode(sessionId) && existing().hostUid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.hostUid == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidSessionCode(sessionId) &&
+                       isValidLiveSession(incoming(), sessionId) &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().status == 'ACTIVE' &&
+                       incoming().viewerUid == '';
+
+      allow update: if isSignedIn() &&
+                       isValidSessionCode(sessionId) &&
+                       isValidLiveSession(incoming(), sessionId) &&
+                       existing().hostUid == request.auth.uid &&
+                       existing().status != 'ENDED' &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().sessionCode == existing().sessionCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'viewerUid', 'passcodeHash', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidSessionCode(sessionId) && existing().hostUid == request.auth.uid;
+
+      // ---------------- Filtered Public Client View ----------------
+      match /public/clientView {
+        allow get: if isSignedIn() &&
+                      isValidSessionCode(sessionId) &&
+                      (
+                        existing().hostUid == request.auth.uid ||
+                        existing().viewerUid == request.auth.uid ||
+                        (existing().status == 'ACTIVE' && existing().viewerUid == '')
+                      );
+        allow list: if false;
+
+        allow create: if isSignedIn() &&
+                         isValidSessionCode(sessionId) &&
+                         isValidClientView(incoming(), sessionId) &&
+                         incoming().hostUid == request.auth.uid &&
+                         incoming().status == 'ACTIVE' &&
+                         incoming().viewerUid == '' &&
+                         existsAfter(/databases/$(database)/documents/sessions/$(sessionId));
+
+        allow update: if isSignedIn() &&
+                         isValidSessionCode(sessionId) &&
+                         isValidClientView(incoming(), sessionId) &&
+                         existing().status != 'ENDED' &&
+                         incoming().hostUid == existing().hostUid &&
+                         incoming().sessionCode == existing().sessionCode &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action 1: Practitioner Host syncs filtered state, toggles pause/spelling/region, or ends session
+                           (
+                             existing().hostUid == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'domainTitle', 'stepTitle', 'stepNumber', 'totalSteps',
+                               'promptText', 'secondaryPromptText', 'activeViewMode',
+                               'paused', 'allowClientSpelling', 'spellingPromptLabel',
+                               'unlockRegionActive', 'unlockRegionLeft', 'unlockRegionTop',
+                               'unlockRegionRight', 'unlockRegionBottom',
+                               'clientLabel', 'genogramNodes', 'genogramUnions',
+                               'genogramRelationships', 'ecoMapNodes', 'status',
+                               'passcodeHash', 'viewerUid', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action 2: Client Viewer joins an unclaimed active session using the 6-char session code
+                           (
+                             existing().status == 'ACTIVE' &&
+                             existing().viewerUid == '' &&
+                             incoming().viewerUid == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['viewerUid', 'updatedAt'])
+                           )
+                         );
+
+        allow delete: if isSignedIn() && isValidSessionCode(sessionId) && existing().hostUid == request.auth.uid;
+      }
+
+      // ---------------- Interactive Client Touch Pointer ----------------
+      match /pointer/client {
+        allow get: if isSignedIn() &&
+                      isValidSessionCode(sessionId) &&
+                      (
+                        existing().hostUid == request.auth.uid ||
+                        existing().viewerUid == request.auth.uid ||
+                        existing().viewerUid == ''
+                      );
+        allow list: if false;
+
+        allow create: if isSignedIn() &&
+                         isValidSessionCode(sessionId) &&
+                         isValidPointer(incoming()) &&
+                         incoming().hostUid == request.auth.uid &&
+                         incoming().viewerUid == '' &&
+                         existsAfter(/databases/$(database)/documents/sessions/$(sessionId));
+
+        allow update: if isSignedIn() &&
+                         isValidSessionCode(sessionId) &&
+                         isValidPointer(incoming()) &&
+                         incoming().hostUid == existing().hostUid &&
+                         (
+                           // Action 1: Practitioner Host resets or tests pointer / spelling
+                           (
+                             existing().hostUid == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'x', 'y', 'active', 'viewMode', 'viewerUid',
+                               'clientTimestampMs', 'spellingText', 'spellingTimestampMs', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action 2: Connected Client Viewer moves touch pointer or sends name spelling
+                           (
+                             (existing().viewerUid == request.auth.uid || existing().viewerUid == '') &&
+                             incoming().viewerUid == request.auth.uid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'x', 'y', 'active', 'viewMode', 'viewerUid',
+                               'clientTimestampMs', 'spellingText', 'spellingTimestampMs', 'updatedAt'
+                             ])
+                           )
+                         );
+
+        allow delete: if isSignedIn() && isValidSessionCode(sessionId) && existing().hostUid == request.auth.uid;
+      }
+    }
+  }
+}

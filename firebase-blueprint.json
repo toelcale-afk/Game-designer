@@ -1,0 +1,245 @@
+{
+  "entities": {
+    "LiveSession": {
+      "title": "LiveSession",
+      "description": "Private host-controlled dual-device session metadata.",
+      "type": "object",
+      "properties": {
+        "hostUid": {
+          "type": "string",
+          "description": "Authenticated practitioner Firebase UID who owns the session."
+        },
+        "viewerUid": {
+          "type": "string",
+          "description": "Authenticated client tablet UID once joined, or empty string before join."
+        },
+        "sessionCode": {
+          "type": "string",
+          "description": "6-character uppercase alphanumeric session code matching the document ID."
+        },
+        "passcodeHash": {
+          "type": "string",
+          "description": "SHA-256 hex digest of sessionCode and 4-digit client lock passcode."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "ENDED"],
+          "description": "Current session lifecycle status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["hostUid", "viewerUid", "sessionCode", "passcodeHash", "status", "createdAt", "updatedAt"]
+    },
+    "ClientViewSnapshot": {
+      "title": "ClientViewSnapshot",
+      "description": "Filtered client-safe real-time view state pushed by Practitioner Host. Never contains private notes, clinical impressions, or interviewer cues.",
+      "type": "object",
+      "properties": {
+        "hostUid": {
+          "type": "string",
+          "description": "Denormalized practitioner UID for zero-lookup subcollection rules."
+        },
+        "viewerUid": {
+          "type": "string",
+          "description": "Authenticated viewer UID once joined, or empty string before join."
+        },
+        "sessionCode": {
+          "type": "string",
+          "description": "6-character session code."
+        },
+        "passcodeHash": {
+          "type": "string",
+          "description": "SHA-256 hex digest used by the locked client tablet to verify unlock passcode."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "ENDED"]
+        },
+        "activeViewMode": {
+          "type": "string",
+          "enum": ["GUIDED_STEP", "GENOGRAM", "ECO_MAP"]
+        },
+        "paused": {
+          "type": "boolean",
+          "description": "When true, client tablet displays a calm pause screen."
+        },
+        "allowClientSpelling": {
+          "type": "boolean",
+          "description": "Practitioner-controlled toggle enabling the locked client tablet's single-purpose name spelling input."
+        },
+        "spellingPromptLabel": {
+          "type": "string",
+          "description": "Calm prompt label shown above the client name spelling helper input."
+        },
+        "unlockRegionActive": {
+          "type": "boolean",
+          "description": "When true, only the normalized host-drawn rectangle is unlocked for client touch pointing."
+        },
+        "unlockRegionLeft": {
+          "type": "number",
+          "description": "Normalized left bound [0.0, 1.0] of the host-drawn unlocked region."
+        },
+        "unlockRegionTop": {
+          "type": "number",
+          "description": "Normalized top bound [0.0, 1.0] of the host-drawn unlocked region."
+        },
+        "unlockRegionRight": {
+          "type": "number",
+          "description": "Normalized right bound [0.0, 1.0] of the host-drawn unlocked region."
+        },
+        "unlockRegionBottom": {
+          "type": "number",
+          "description": "Normalized bottom bound [0.0, 1.0] of the host-drawn unlocked region."
+        },
+        "domainTitle": {
+          "type": "string"
+        },
+        "stepTitle": {
+          "type": "string"
+        },
+        "stepNumber": {
+          "type": "integer"
+        },
+        "totalSteps": {
+          "type": "integer"
+        },
+        "promptText": {
+          "type": "string"
+        },
+        "secondaryPromptText": {
+          "type": "string"
+        },
+        "clientLabel": {
+          "type": "string"
+        },
+        "genogramNodes": {
+          "type": "array",
+          "description": "Client-safe genogram node geometry and display names without private notes."
+        },
+        "genogramUnions": {
+          "type": "array",
+          "description": "Client-safe family union structures."
+        },
+        "genogramRelationships": {
+          "type": "array",
+          "description": "Client-safe emotional relationship lines without private notes."
+        },
+        "ecoMapNodes": {
+          "type": "array",
+          "description": "Client-safe eco-map systems without private notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "hostUid",
+        "viewerUid",
+        "sessionCode",
+        "passcodeHash",
+        "status",
+        "activeViewMode",
+        "paused",
+        "allowClientSpelling",
+        "spellingPromptLabel",
+        "unlockRegionActive",
+        "unlockRegionLeft",
+        "unlockRegionTop",
+        "unlockRegionRight",
+        "unlockRegionBottom",
+        "domainTitle",
+        "stepTitle",
+        "stepNumber",
+        "totalSteps",
+        "promptText",
+        "secondaryPromptText",
+        "clientLabel",
+        "genogramNodes",
+        "genogramUnions",
+        "genogramRelationships",
+        "ecoMapNodes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClientPointerState": {
+      "title": "ClientPointerState",
+      "description": "Real-time normalized touch pointer coordinates synced from Locked Client Viewer to Practitioner Host.",
+      "type": "object",
+      "properties": {
+        "hostUid": {
+          "type": "string",
+          "description": "Denormalized practitioner UID."
+        },
+        "viewerUid": {
+          "type": "string",
+          "description": "Authenticated viewer UID controlling the pointer."
+        },
+        "x": {
+          "type": "number",
+          "description": "Normalized horizontal coordinate in [0.0, 1.0]."
+        },
+        "y": {
+          "type": "number",
+          "description": "Normalized vertical coordinate in [0.0, 1.0]."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the client is actively touching or dragging."
+        },
+        "viewMode": {
+          "type": "string",
+          "enum": ["GUIDED_STEP", "GENOGRAM", "ECO_MAP"]
+        },
+        "clientTimestampMs": {
+          "type": "integer",
+          "description": "Client touch event epoch millis for fade-out timing."
+        },
+        "spellingText": {
+          "type": "string",
+          "description": "Optional name spelling typed by client when practitioner enables allowClientSpelling (max 120 chars)."
+        },
+        "spellingTimestampMs": {
+          "type": "integer",
+          "description": "Epoch millis when client submitted the latest spelling text."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["hostUid", "viewerUid", "x", "y", "active", "viewMode", "clientTimestampMs", "spellingText", "spellingTimestampMs", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/LiveSession" },
+      "description": "Private host session metadata isolated to the practitioner."
+    },
+    "/sessions/{sessionId}/public/clientView": {
+      "schema": { "$ref": "#/entities/ClientViewSnapshot" },
+      "description": "Filtered client-safe real-time view state for the locked client tablet."
+    },
+    "/sessions/{sessionId}/pointer/client": {
+      "schema": { "$ref": "#/entities/ClientPointerState" },
+      "description": "Normalized real-time touch pointer coordinates from client tablet to practitioner host."
+    }
+  }
+}
